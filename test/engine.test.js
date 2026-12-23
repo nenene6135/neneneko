@@ -87,3 +87,17 @@ test('電腦對戰 2000 場都能正常結束，石頭始終 36 顆', () => {
   }
   console.log('命中率', (hits / casts).toFixed(2), '每場局數', (rounds / 2000).toFixed(1), why);
 });
+
+test('每場換座位：同一批人 3 位以上時，左右鄰一定和上一場不同', () => {
+  const ring = a => { const i = a.indexOf('a'); return [...a.slice(i), ...a.slice(0, i)].join(); };
+  for (const ids of [['a', 'b'], ['a', 'b', 'c'], ['a', 'b', 'c', 'd'], ['a', 'b', 'c', 'd', 'e']]) {
+    let prev;
+    for (let i = 0; i < 200; i++) {
+      const s = E.seatOrder(ids, prev);
+      assert.deepStrictEqual([...s].sort(), ids);
+      if (prev && ids.length > 2) assert.notStrictEqual(ring(s), ring(prev));
+      prev = s;
+    }
+  }
+  assert.strictEqual(E.seatOrder(['a', 'b', 'c'], ['a', 'x']).length, 3);
+});

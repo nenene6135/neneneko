@@ -196,9 +196,8 @@ const handlers = {
   start: host((room, m) => {
     if (room.game && room.game.phase !== 'gameEnd' && !m.force) return;
     if (room.players.length < 2) return '至少要 2 人，可以加入電腦玩家';
-    const seats = room.players.map(p => p.id);
-    for (let i = seats.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [seats[i], seats[j]] = [seats[j], seats[i]]; }
-    room.game = E.newGame(seats, room.target);
+    room.seats = E.seatOrder(room.players.map(p => p.id), room.seats);
+    room.game = E.newGame(room.seats, room.target);
   }),
   lobby: host((room) => {
     if (!room.game) return;

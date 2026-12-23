@@ -13,6 +13,14 @@ function shuffle(a) {
   return a;
 }
 
+// 每場重新排座位；同一批人至少 3 位時，左右鄰一定和上一場不同
+function seatOrder(ids, prev = []) {
+  const ring = a => { const i = a.indexOf([...a].sort()[0]); return [...a.slice(i), ...a.slice(0, i)].join(); };
+  const seats = shuffle([...ids]);
+  if (ids.length > 2) while (ring(seats) === ring(prev)) shuffle(seats);
+  return seats;
+}
+
 function newGame(ids, target = 8) {
   const g = {
     target, round: 0, seq: 0, turn: rnd(ids.length), phase: 'turn', event: null, result: null, log: [],
@@ -180,4 +188,4 @@ function botMove(view, id) {
   return { spell: best.spell };
 }
 
-module.exports = { SPELLS, HAND, MAX_LIFE, newGame, startRound, cast, stop, nextRound, viewFor, unseenFor, botMove, current };
+module.exports = { SPELLS, HAND, MAX_LIFE, seatOrder, newGame, startRound, cast, stop, nextRound, viewFor, unseenFor, botMove, current };

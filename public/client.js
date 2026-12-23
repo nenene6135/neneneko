@@ -155,7 +155,7 @@ function peek(g, e) {
 
 function describe(g) {
   const e = g.event;
-  if (!e || e.type === 'round') return { cls: '', html: `<div class="big">${animal(0)}</div><div><strong>第 ${g.round} 局開始</strong><p>由${nm(g.turn)}先唸咒語</p></div>` };
+  if (!e || e.type === 'round') return { cls: '', html: `<div class="big">${animal(0)}</div><div><strong>第 ${g.round} 局開始</strong><p>${g.round === 1 && g.players.length > 2 ? '座位重新排好了，' : ''}由${nm(g.turn)}先唸咒語</p></div>` };
   if (e.type === 'stop') return { cls: '', html: `<div class="big">${face(e.player)}</div><div><strong>${nm(e.player)}停手了</strong><p>補好魔法石，換${nm(g.turn)}</p></div>` };
   const s = SPELL[e.spell];
   const ch = e.changes.map(c => `<span class="${c.d < 0 ? 'neg' : 'pos'}">${nm(c.id)} ${c.d > 0 ? '+' : '−'}${Math.abs(c.d)}</span>`).join('');
