@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d9eef6">
+<title>笨蛋魔法師</title>
+<meta name="description" content="你的魔法石，只有你自己看不見。2～5 人連線推理遊戲。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="rules"></dialog>
+<dialog id="room" aria-label="房間"></dialog>
+<dialog id="ask" aria-label="確認"></dialog>
+<dialog id="look" aria-label="更換大頭貼"></dialog>
+<dialog id="crop" aria-label="調整大頭貼">
+  <h2>調整大頭貼</h2>
+  <p>拖曳移動照片，用滑桿、滾輪或雙指縮放。</p>
+  <canvas id="cropCanvas" width="480" height="480" tabindex="0" aria-label="照片預覽，可用方向鍵移動"></canvas>
+  <div class="zoomRow"><label for="cropZoom">縮放</label><input type="range" id="cropZoom" min="1" max="5" step="0.01" value="1"><button type="button" id="cropTurn">旋轉</button></div>
+  <div class="row"><button type="button" id="cropCancel">取消</button><button type="button" id="cropOk" class="main">套用</button></div>
+</dialog>
+<input type="file" id="file" accept="image/*" hidden>
+<script src="art.js"></script>
+<script src="sfx.js"></script>
+<script src="fx.js"></script>
+<script src="photo.js"></script>
+<script src="client.js"></script>
+</body>
+</html>
