@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: mihanada-magic
+    name: neneneko
     runtime: node
     plan: free
     buildCommand: npm install
