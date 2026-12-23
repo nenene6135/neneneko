@@ -54,7 +54,7 @@ addEventListener('keydown', SFX.unlock);
 
 // ---------- 畫面 ----------
 const info = id => state.players.find(p => p.id === id) || { name: '？', avatar: 0 };
-const face = (id, mood) => (PHOTO_OK.test(photos[id] || '') ? photoFace(photos[id], mood) : cat(info(id).avatar, mood));
+const face = (id, mood) => (PHOTO_OK.test(photos[id] || '') ? photoFace(photos[id], mood) : animal(info(id).avatar, mood));
 const nm = id => (id === state.you ? '你' : esc(info(id).name));
 const stone = (n, cls = '') => `<span class="stone ${cls}" style="--c:${SPELL[n].color}" title="${n} ${SPELL[n].name}"><b>${n}</b>${icon(n)}</span>`;
 const back = '<span class="stone back"><b>?</b></span>';
@@ -80,9 +80,9 @@ function render() {
 function homeView() {
   const old = store.get('session');
   return `<section class="home">
-  <div class="hero"><div class="heroCat">${usingPhoto() ? photoFace(myPhoto) : cat(me.avatar)}</div><div class="heroStones" aria-hidden="true">${[6, 1, 8, 3, 7].map(n => stone(n)).join('')}</div></div>
+  <div class="hero"><h1 aria-label="笨蛋魔法師">${[...'笨蛋魔法師'].map(c => `<span aria-hidden="true">${c}</span>`).join('')}</h1><p class="lead">你的魔法石，只有你自己看不見。</p>
+  <div class="party">${[...LOOKS.keys()].filter(i => usingPhoto() || i !== me.avatar).sort((a, b) => (a * 7 + 4) % 10 - (b * 7 + 4) % 10).slice(0, 4).map(i => `<div class="pal" aria-hidden="true">${animal(i, 'ok', true)}</div>`).join('')}<div class="heroCat">${usingPhoto() ? photoFace(myPhoto) : animal(me.avatar, 'ok', true)}</div></div><div class="heroStones" aria-hidden="true">${[6, 1, 8, 3, 7].map(n => stone(n)).join('')}</div></div>
   <div class="card">
-    <h1>笨蛋魔法師</h1><p class="lead">你的魔法石，只有你自己看不見。</p>
     <label for="name">名字</label><input id="name" maxlength="10" autocomplete="nickname" placeholder="見習魔法師" value="${esc(me.name)}">
     <span class="label">大頭貼</span>${picker()}
     <div class="join"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="房間代碼" aria-label="房間代碼" value="${esc(codeDraft)}">${btn('join', '加入房間', codeDraft ? 'main' : '')}</div>
@@ -96,7 +96,7 @@ function homeView() {
 const usingPhoto = () => !!(me.usePhoto && myPhoto);
 function picker() {
   const on = usingPhoto();
-  return `<div class="looks">${LOOKS.map((l, i) => btn('look', cat(i), !on && i === me.avatar ? 'on' : '', `data-v="${i}" aria-label="${l[1]}" aria-pressed="${!on && i === me.avatar}"`)).join('')}${myPhoto ? btn('usePhoto', photoFace(myPhoto), on ? 'on' : '', `aria-label="我的照片" aria-pressed="${on}"`) : ''}</div>
+  return `<div class="looks">${LOOKS.map((l, i) => btn('look', animal(i), !on && i === me.avatar ? 'on' : '', `data-v="${i}" aria-label="${l.name}" aria-pressed="${!on && i === me.avatar}"`)).join('')}${myPhoto ? btn('usePhoto', photoFace(myPhoto), on ? 'on' : '', `aria-label="我的照片" aria-pressed="${on}"`) : ''}</div>
   <div class="photoRow">${btn('upload', myPhoto ? '換一張照片' : '使用自己的照片')}${myPhoto ? btn('adjust', '調整') + btn('dropPhoto', '移除') : ''}</div>`;
 }
 function lookChanged() {
@@ -106,7 +106,7 @@ function lookChanged() {
   if ($('#look').open) drawLook();
 }
 function drawLook() {
-  $('#look').innerHTML = `<h2>更換大頭貼</h2><div class="lookBig">${usingPhoto() ? photoFace(myPhoto) : cat(me.avatar)}</div>${picker()}${btn('closeLook', '完成', 'main wide')}`;
+  $('#look').innerHTML = `<h2>更換大頭貼</h2><div class="lookBig">${usingPhoto() ? photoFace(myPhoto) : animal(me.avatar, 'ok', true)}</div>${picker()}${btn('closeLook', '完成', 'main wide')}`;
 }
 const profile = () => ({ name: me.name, avatar: me.avatar, photo: usingPhoto() ? myPhoto : null });
 function applyPhoto(out, source) {
@@ -155,7 +155,7 @@ function peek(g, e) {
 
 function describe(g) {
   const e = g.event;
-  if (!e || e.type === 'round') return { cls: '', html: `<div class="big">${cat(0)}</div><div><strong>第 ${g.round} 局開始</strong><p>由${nm(g.turn)}先唸咒語</p></div>` };
+  if (!e || e.type === 'round') return { cls: '', html: `<div class="big">${animal(0)}</div><div><strong>第 ${g.round} 局開始</strong><p>由${nm(g.turn)}先唸咒語</p></div>` };
   if (e.type === 'stop') return { cls: '', html: `<div class="big">${face(e.player)}</div><div><strong>${nm(e.player)}停手了</strong><p>補好魔法石，換${nm(g.turn)}</p></div>` };
   const s = SPELL[e.spell];
   const ch = e.changes.map(c => `<span class="${c.d < 0 ? 'neg' : 'pos'}">${nm(c.id)} ${c.d > 0 ? '+' : '−'}${Math.abs(c.d)}</span>`).join('');

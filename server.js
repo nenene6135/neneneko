@@ -13,8 +13,9 @@ const EMPTY_ROOM_MS = 10 * 60000;
 const PUBLIC = path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const LOBBY_MS = Number(process.env.LOBBY_MS) || 60000; // 大廳斷線多久後空出座位
-const BOT_NAMES = ['泡泡教授', '藥水學長', '貓耳同學', '星軌助教'];
-const AVATARS = 6;
+const BOT_NAMES = ['泡泡教授', '藥水學長', '兔耳同學', '星軌助教'];
+const BOT_LOOKS = { 泡泡教授: 3, 藥水學長: 7, 兔耳同學: 4, 星軌助教: 9 };
+const AVATARS = 10;
 
 const server = http.createServer((req, res) => {
   let p;
@@ -180,7 +181,7 @@ const handlers = {
     if (room.players.length >= 5) return '最多 5 人';
     const name = BOT_NAMES.find(n => !room.players.some(p => p.name === n)) || '見習生';
     const used = room.players.map(p => p.avatar);
-    const avatar = [1, 2, 3, 4, 5, 0].find(a => !used.includes(a)) ?? 0;
+    const avatar = [BOT_LOOKS[name], 2, 6, 8, 5, 1, 9, 3, 4, 7, 0].find(a => !used.includes(a)) ?? 0;
     addPlayer(room, { name, avatar, bot: true });
   }),
   kick: host((room, m) => {
