@@ -8,8 +8,13 @@ const store = {
 let ws, state = null, pick = null, seenSeq = 0, retry = 0, replaced = false;
 let me = store.get('me') || { name: '', avatar: 0 };
 let session = store.get('session', sessionStorage);
-// 音量 0～100；以前關掉音效的人，音效維持關閉
-const vols = { bgm: 70, sfx: store.get('muted') ? 0 : 100, ...store.get('vols') };
+// 音量 0～100；以前關掉音效的人，音效維持關閉。
+// 存檔 game-vols 和《午夜金庫》共用，在桌遊櫃裡調一次，兩款都一樣
+const vols = { bgm: 60, sfx: store.get('muted') ? 0 : 100 };
+try {
+  const v = JSON.parse(localStorage.getItem('game-vols')) || store.get('vols') || {};
+  for (const k in vols) if (v[k] >= 0 && v[k] <= 100) vols[k] = v[k];
+} catch { /* 用預設值 */ }
 let myPhoto = store.get('photo');
 if (!PHOTO_OK.test(myPhoto || '')) myPhoto = null;
 let photos = {};
@@ -51,7 +56,7 @@ function toast(s) {
 // ---------- 音效 ----------
 const setVols = () => { SFX.volume(vols.sfx / 100); BGM.volume(vols.bgm / 100); };
 setVols();
-addEventListener('pointerdown', SFX.unlock);
+['pointerdown', 'pointerup'].forEach(t => addEventListener(t, SFX.unlock));
 addEventListener('pointerup', BGM.unlock);
 addEventListener('keydown', BGM.unlock);
 addEventListener('pointerdown', () => document.querySelector('.turnBanner')?.remove());
@@ -59,7 +64,7 @@ addEventListener('keydown', SFX.unlock);
 
 const showVol = k => { $('#out-' + k).textContent = vols[k] ? vols[k] + '%' : '關'; };
 ['bgm', 'sfx'].forEach(k => {
-  $('#vol-' + k).addEventListener('input', e => { vols[k] = +e.target.value; store.set('vols', vols); setVols(); showVol(k); });
+  $('#vol-' + k).addEventListener('input', e => { vols[k] = +e.target.value; try { localStorage.setItem('game-vols', JSON.stringify(vols)); } catch { /* 無痕模式 */ } setVols(); showVol(k); });
 });
 $('#vol-bgm').addEventListener('input', BGM.unlock);
 $('#vol-sfx').addEventListener('change', () => SFX.cue('turn'));
