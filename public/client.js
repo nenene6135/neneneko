@@ -50,6 +50,7 @@ function toast(s) {
 // ---------- 音效 ----------
 SFX.mute(muted);
 addEventListener('pointerdown', SFX.unlock);
+addEventListener('pointerdown', () => document.querySelector('.turnBanner')?.remove());
 addEventListener('keydown', SFX.unlock);
 
 // ---------- 畫面 ----------
@@ -70,6 +71,7 @@ function render() {
   else if (!state.game) app.innerHTML = lobbyView();
   else app.innerHTML = gameView();
   document.body.dataset.view = !state ? 'home' : state.game ? 'game' : 'lobby';
+  document.title = isMyTurn() ? '輪到你了！｜笨蛋魔法師' : '笨蛋魔法師';
   if (key) {
     const again = [...app.querySelectorAll('input,button')].find(x => (x.id || x.dataset.act + '|' + (x.dataset.v || '')) === key && !x.disabled);
     if (again) again.focus({ preventScroll: true });
@@ -190,7 +192,7 @@ function gameView() {
   const tag = k => (n === 2 ? '左右鄰' : k === 0 ? '左鄰' : k === n - 2 ? '右鄰' : '');
   const d = describe(g);
   const sel = pick && SPELL[pick];
-  const turnMsg = !my ? `等${nm(g.turn)}唸咒語…` : g.last ? `可以繼續唸 ${g.last} 以上，或停手` : '輪到你了！選一個你覺得手上有的魔法';
+  const turnMsg = !my ? `等${nm(g.turn)}唸咒語…` : g.last ? `可以繼續唸 ${g.last} 以上，或停手` : '選一個你覺得手上有的魔法';
   return `<section class="game n${n} ${g.unseen ? '' : 'noUn'}">
   <header class="bar"><span class="logo">笨蛋魔法師</span><span class="room">第 ${g.round} 局</span>${orderView(g, idx)}<nav>${btn('openRoom', `<span class="long">房間 </span>${state.code}`, '', `aria-label="房間 ${state.code}"`)}${btn('rules', '規則')}${btn('mute', `<span class="long">${muted ? '音效關' : '音效開'}</span><svg class="short" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9Z" fill="currentColor"/><path d="${muted ? 'm16.500 9.500 5 5m0-5-5 5' : 'M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11'}"/></svg>`, '', `aria-label="${muted ? '音效關' : '音效開'}"`)}</nav></header>
   <div class="others">${others.map((p, k) => playerCard(g, p, tag(k))).join('')}</div>
@@ -206,6 +208,7 @@ function gameView() {
     <ol class="track" aria-label="計分軌">${Array.from({ length: g.target + 1 }, (_, i) => `<li class="${i === g.target ? 'goal' : ''}"><span>${i}</span>${g.players.filter(p => Math.min(p.score, g.target) === i).map(p => `<em title="${esc(info(p.id).name)} ${p.score} 分">${face(p.id)}</em>`).join('')}</li>`).join('')}</ol>
   </div>
   <div class="mine ${my ? 'active' : ''} ${mine.life ? '' : 'out'}" data-p="${state.you}">
+    ${my ? '<strong class="turnTag">輪到你了！</strong>' : ''}
     <div class="face">${btn('openLook', face(state.you, mine.life ? 'ok' : 'ko'), 'myFace', 'aria-label="更換大頭貼"')}</div>
     <div class="who"><b>你</b><span class="score">${mine.score}<small>/${g.target} 分</small></span>${hearts(mine.life)}${mine.secrets.length ? `<div class="mySec"><span>秘密石</span>${icon(4)}${mine.secrets.map(x => stone(x)).join('')}</div>` : ''}</div>
     <div class="hand" role="img" aria-label="你還有 ${mine.count} 顆魔法石">${mine.hand ? mine.hand.map(x => stone(x)).join('') : back.repeat(mine.count)}${'<span class="stone used"></span>'.repeat(5 - mine.count)}</div>
@@ -256,7 +259,17 @@ function effects(g) {
     el.querySelector('.face').append(f);
   });
   if (g.phase !== 'turn') SFX.cue(g.phase === 'gameEnd' ? 'win' : 'round', end);
-  else if (g.turn === state.you && !(e.type === 'cast' && e.ok)) SFX.cue('turn', end && 1400);
+  else if (g.turn === state.you && !(e.type === 'cast' && e.ok)) { SFX.cue('turn', end && 1400); setTimeout(yourTurn, end && 1400); }
+}
+const isMyTurn = () => state?.game?.phase === 'turn' && state.game.turn === state.you;
+// 剛輪到自己時，畫面中央跳一次橫幅；放在 #app 外面，重畫時才不會中斷
+function yourTurn() {
+  if (!isMyTurn()) return;
+  document.querySelector('.turnBanner')?.remove();
+  const el = document.createElement('div'); el.className = 'turnBanner'; el.setAttribute('role', 'status');
+  el.innerHTML = `<span>${face(state.you, 'win')}</span><strong>輪到你了！</strong>`;
+  setTimeout(() => el.remove(), 1700);
+  document.body.append(el);
 }
 
 // ---------- 操作 ----------
