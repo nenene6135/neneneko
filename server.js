@@ -32,6 +32,7 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocketServer({ server, maxPayload: 48 * 1024 });
 const rooms = new Map();
 const send = (ws, m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+const newToken = () => crypto.randomBytes(18).toString('hex');
 const newId = () => crypto.randomBytes(6).toString('hex');
 
 function makeCode() {
@@ -60,9 +61,14 @@ function uniqueName(room, name) {
 }
 
 function addPlayer(room, { name, avatar, photo, bot, ws }) {
-  const p = { id: newId(), token: bot ? null : crypto.randomBytes(18).toString('hex'), name, avatar, photo: photo || null, bot: !!bot, ws: ws || null, awayAt: null };
+  const p = { id: newId(), token: bot ? null : newToken(), name, avatar, photo: photo || null, bot: !!bot, ws: ws || null, awayAt: null };
   room.players.push(p);
   return p;
+}
+// 換裝置或清掉瀏覽器資料時，用同一個名字（或這個瀏覽器記住的憑證）找回斷線中的座位
+function awaySeat(room, m) {
+  const away = room.players.filter(p => !online(p));
+  return away.find(p => typeof m.token === 'string' && p.token === m.token) || away.find(p => p.name === cleanName(m.name));
 }
 function attach(room, p, ws) {
   if (p.ws && p.ws !== ws) { p.ws.room = null; send(p.ws, { t: 'replaced' }); p.ws.close(); }
@@ -81,11 +87,17 @@ function fixHost(room) {
   if (next) room.hostId = next.id;
 }
 
+// 關閉「未見張數」時，連資料都不送出去
+function viewOf(room, id) {
+  if (!room.game) return null;
+  const v = E.viewFor(room.game, id);
+  return room.showUnseen ? v : { ...v, unseen: null };
+}
 function broadcast(room) {
   fixHost(room);
   const players = room.players.map(p => ({ id: p.id, name: p.name, avatar: p.avatar, bot: p.bot, online: online(p) }));
   room.players.forEach(p => {
-    if (p.ws) send(p.ws, { t: 'state', code: room.code, you: p.id, host: room.hostId, target: room.target, players, game: room.game && E.viewFor(room.game, p.id) });
+    if (p.ws) send(p.ws, { t: 'state', code: room.code, you: p.id, host: room.hostId, target: room.target, showUnseen: room.showUnseen, players, game: viewOf(room, p.id) });
   });
   schedule(room);
 }
@@ -141,7 +153,7 @@ function drop(ws, leaving) {
 const handlers = {
   create(ws, m) {
     if (ws.room) return;
-    const room = { code: makeCode(), players: [], hostId: null, target: 8, game: null, timer: null, emptyTimer: null };
+    const room = { code: makeCode(), players: [], hostId: null, target: 8, showUnseen: true, game: null, timer: null, emptyTimer: null };
     rooms.set(room.code, room);
     const p = addPlayer(room, { name: cleanName(m.name), avatar: cleanAvatar(m.avatar), photo: cleanPhoto(m.photo), ws });
     room.hostId = p.id;
@@ -152,7 +164,18 @@ const handlers = {
     if (ws.room) return;
     const room = rooms.get(String(m.code || '').toUpperCase());
     if (!room) return '找不到這個房間，請確認代碼';
-    if (room.game) return '這個房間已經開始遊戲了';
+    const back = awaySeat(room, m);
+    if (back) {
+      back.token = newToken(); // 換新憑證，舊裝置就不會再把座位搶回去
+      attach(room, back, ws);
+      return broadcast(room);
+    }
+    if (room.game) {
+      const same = room.players.some(p => p.ws && p.name === cleanName(m.name));
+      if (same) return '這個名字目前還在線上；如果你剛斷線，請等一分鐘再試';
+      const away = room.players.filter(p => !online(p)).map(p => p.name);
+      return away.length ? `遊戲已經開始。要回到原本的座位，請輸入斷線前的名字（${away.join('、')}）` : '這個房間已經開始遊戲了';
+    }
     if (room.players.length >= 5) return '房間已經滿了（最多 5 人）';
     attach(room, addPlayer(room, { name: uniqueName(room, cleanName(m.name)), avatar: cleanAvatar(m.avatar), photo: cleanPhoto(m.photo), ws }), ws);
     broadcast(room);
@@ -193,6 +216,7 @@ const handlers = {
     sendPhotos(room);
   }),
   target: host((room, m) => { if (!room.game && [5, 8].includes(m.value)) room.target = m.value; }),
+  unseen: host((room, m) => { if (!room.game && typeof m.value === 'boolean') room.showUnseen = m.value; }),
   start: host((room, m) => {
     if (room.game && room.game.phase !== 'gameEnd' && !m.force) return;
     if (room.players.length < 2) return '至少要 2 人，可以加入電腦玩家';

@@ -74,15 +74,28 @@ test('踢人、回大廳、重新開始、同名編號、大廳斷線', async t 
   b.say({ t: 'kick', id: c.joined.id }); await b.until(x => x.msgs.some(m => m.t === 'error')); assert.equal(a.state.players.length, 3);
   a.say({ t: 'kick', id: c.joined.id }); await c.until(x => x.msgs.some(m => m.t === 'gone')); await a.until(x => x.state.players.length === 2);
   c.say({ t: 'join', code, name: '丙' }); await a.until(x => x.state.players.length === 3);
+  // 未見張數：只有房主能改、遊戲中不能改、關閉後連資料都不送
+  b.say({ t: 'unseen', value: false }); await new Promise(r => setTimeout(r, 40)); assert.equal(a.state.showUnseen, true);
+  a.say({ t: 'unseen', value: false }); await b.until(x => x.state.showUnseen === false);
   // 遊戲中踢人：座位由電腦接手，舊憑證失效
   a.say({ t: 'start' }); await c.until(x => x.state.game);
+  assert.equal(c.state.game.unseen, null); a.say({ t: 'unseen', value: true }); await new Promise(r => setTimeout(r, 40)); assert.equal(a.state.showUnseen, false);
   const old = c.joined; c.msgs.length = 0;
   a.say({ t: 'kick', id: old.id }); await c.until(x => x.msgs.some(m => m.t === 'gone')); await a.until(x => x.state.players.find(p => p.id === old.id).bot);
   assert.equal(a.state.game.players.length, 3);
   c.msgs.length = 0; c.say({ t: 'rejoin', code, token: old.token }); await c.until(x => x.msgs.some(m => m.t === 'gone'));
+  // 換裝置：用同樣的房間代碼和名字回到斷線的座位；在線上的名字、別的名字都不行
+  const seatB = b.joined, d = await client(port);
+  const refused = async (name, re) => { d.msgs.length = 0; d.say({ t: 'join', code, name }); await d.until(x => x.msgs.some(m => m.t === 'error')); assert.match(d.msgs.find(m => m.t === 'error').msg, re); };
+  await refused('同名2', /還在線上/);
+  b.ws.close(); await a.until(x => !x.state.players.find(p => p.id === seatB.id).online);
+  await refused('路人', /同名2/);
+  d.say({ t: 'join', code, name: '同名2' }); await d.until(x => x.state);
+  assert.equal(d.state.you, seatB.id); assert.ok(d.state.game); assert.notEqual(d.joined.token, seatB.token);
+  const e = await client(port); e.say({ t: 'rejoin', code, token: seatB.token }); await e.until(x => x.msgs.some(m => m.t === 'gone')); e.ws.close();
   // 強制重開、回大廳（代打的座位會移除）
   a.say({ t: 'start', force: true }); await new Promise(r => setTimeout(r, 50)); assert.equal(a.state.game.round, 1);
   a.say({ t: 'lobby' }); await a.until(x => !x.state.game); assert.equal(a.state.players.length, 2);
-  b.ws.close(); await a.until(x => x.state.players.length === 1);
+  d.ws.close(); await a.until(x => x.state.players.length === 1);
   a.ws.close(); c.ws.close();
 });

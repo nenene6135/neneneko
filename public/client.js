@@ -129,6 +129,7 @@ function lobbyView() {
   <div class="codeRow"><div><span class="label">房間代碼</span><strong class="code">${state.code}</strong></div>${btn('invite', '複製邀請連結')}</div>
   <ul class="seats">${seats.map(p => p ? `<li>${p.id === state.you ? btn('openLook', face(p.id), 'myFace', 'aria-label="更換大頭貼"') : face(p.id)}<span class="n">${esc(p.name)}${p.id === state.you ? '（你）' : ''}</span><small>${p.id === state.host ? '房主' : p.bot ? '電腦' : p.online ? '已加入' : '斷線中'}</small>${host && p.id !== state.you ? btn('kick', '移出', 'mini', `data-v="${p.id}" aria-label="移出 ${esc(p.name)}"`) : ''}</li>` : '<li class="empty"><span class="n">空位</span></li>').join('')}</ul>
   <div class="opt"><span class="label">先拿到幾分獲勝</span><div class="seg">${[5, 8].map(v => btn('target', `${v} 分`, state.target === v ? 'on' : '', `data-v="${v}" aria-pressed="${state.target === v}" ${host ? '' : 'disabled'}`)).join('')}</div></div>
+  <div class="opt"><span class="label">顯示未見張數<small>每種石頭還有幾顆沒看到</small></span><div class="seg">${[true, false].map(v => btn('unseen', v ? '開啟' : '關閉', state.showUnseen === v ? 'on' : '', `data-v="${v ? 1 : 0}" aria-pressed="${state.showUnseen === v}" ${host ? '' : 'disabled'}`)).join('')}</div></div>
   ${host ? `<div class="row">${btn('addBot', '加入電腦', '', n >= 5 ? 'disabled' : '')}${btn('start', n < 2 ? '至少需要 2 人' : '開始遊戲', 'main', n < 2 ? 'disabled' : '')}</div>` : '<p class="wait">等房主開始遊戲…</p>'}
   <div class="row links">${btn('rules', '怎麼玩？', 'link')}${btn('leave', '離開房間', 'link')}</div></div></section>`;
 }
@@ -172,6 +173,16 @@ function playerCard(g, p, tag) {
   <div class="hand">${p.hand.map(n => stone(n)).join('')}${secretRow(p, 'full')}</div></article>`;
 }
 
+// 座位順序：從自己開始，照行動順序排；電腦是順時針的一圈，手機是一橫排
+function orderView(g, idx) {
+  const n = g.players.length, at = (k, r) => { const a = Math.PI / 2 + k * 2 * Math.PI / n; return [50 + r * Math.cos(a), 50 + r * Math.sin(a)].map(v => v.toFixed(1)); };
+  const arrows = g.players.map((_, k) => { const [x, y] = at(k + .5, 38); return `<path d="M-3-4 2 0-3 4" transform="translate(${x} ${y}) rotate(${(180 + (k + .5) * 360 / n).toFixed(1)})"/>`; }).join('');
+  return `<div class="order"><svg viewBox="0 0 100 100" aria-hidden="true">${arrows}</svg><span class="cap" aria-hidden="true">行動<br>順序</span><ol aria-label="行動順序">${g.players.map((_, k) => {
+    const p = g.players[(idx + k) % n], now = g.turn === p.id && g.phase === 'turn', [x, y] = at(k, 38), name = p.id === state.you ? '你' : esc(info(p.id).name);
+    return `<li class="${now ? 'now' : ''} ${p.life ? '' : 'out'}" style="--x:${x}%;--y:${y}%" title="${name}" aria-label="${name}${now ? '，輪到這位' : ''}" ${now ? 'aria-current="step"' : ''}>${face(p.id, p.life ? 'ok' : 'ko')}${p.id === state.you ? '<b aria-hidden="true">你</b>' : ''}</li>`;
+  }).join('')}</ol></div>`;
+}
+
 function gameView() {
   const g = state.game, idx = g.players.findIndex(p => p.id === state.you), mine = g.players[idx], n = g.players.length;
   const others = Array.from({ length: n - 1 }, (_, k) => g.players[(idx + 1 + k) % n]);
@@ -180,16 +191,16 @@ function gameView() {
   const d = describe(g);
   const sel = pick && SPELL[pick];
   const turnMsg = !my ? `等${nm(g.turn)}唸咒語…` : g.last ? `可以繼續唸 ${g.last} 以上，或停手` : '輪到你了！選一個你覺得手上有的魔法';
-  return `<section class="game n${n}">
-  <header class="bar"><span class="logo">笨蛋魔法師</span><span class="room">第 ${g.round} 局</span><nav>${btn('openRoom', `房間 ${state.code}`)}${btn('rules', '規則')}${btn('mute', muted ? '音效關' : '音效開')}</nav></header>
+  return `<section class="game n${n} ${g.unseen ? '' : 'noUn'}">
+  <header class="bar"><span class="logo">笨蛋魔法師</span><span class="room">第 ${g.round} 局</span>${orderView(g, idx)}<nav>${btn('openRoom', `<span class="long">房間 </span>${state.code}`, '', `aria-label="房間 ${state.code}"`)}${btn('rules', '規則')}${btn('mute', `<span class="long">${muted ? '音效關' : '音效開'}</span><svg class="short" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9Z" fill="currentColor"/><path d="${muted ? 'm16.500 9.500 5 5m0-5-5 5' : 'M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11'}"/></svg>`, '', `aria-label="${muted ? '音效關' : '音效開'}"`)}</nav></header>
   <div class="others">${others.map((p, k) => playerCard(g, p, tag(k))).join('')}</div>
   <div class="center">
     <div class="stage ${d.cls}" aria-live="polite">${d.html}</div>
     <div class="rows">${[8, 7, 6, 5, 4, 3, 2, 1].map(v => {
-    const off = !my || (g.last && v < g.last), left = g.unseen[v];
+    const off = !my || (g.last && v < g.last), left = g.unseen ? g.unseen[v] : null;
     const cells = Array.from({ length: v }, (_, i) => (i < g.board[v] ? `<i class="cell full">${icon(v)}</i>` : '<i class="cell"></i>')).join('');
-    return btn('pick', `<span class="lab"><span class="num">${v}</span>${icon(v)}<span class="tx"><span class="nm">${SPELL[v].name}</span><span class="ef">${SPELL[v].short}</span></span><span class="un">${left > 0 ? `未見 ${left}` : '已全見'}</span></span><span class="cells" aria-hidden="true">${cells}</span>`,
-      `spell ${pick === v ? 'on' : ''} ${left > 0 ? '' : 'gone'}`, `data-v="${v}" style="--c:${SPELL[v].color}" aria-label="${v} ${SPELL[v].name}，${SPELL[v].short}，已用 ${g.board[v]} 顆，未見 ${left} 顆" aria-pressed="${pick === v}" ${off ? 'disabled' : ''}`);
+    return btn('pick', `<span class="lab"><span class="num">${v}</span>${icon(v)}<span class="tx"><span class="nm">${SPELL[v].name}</span><span class="ef">${SPELL[v].short}</span></span>${left === null ? '' : `<span class="un">${left > 0 ? `未見 ${left}` : '已全見'}</span>`}</span><span class="cells" aria-hidden="true">${cells}</span>`,
+      `spell ${pick === v ? 'on' : ''} ${left === 0 ? 'gone' : ''}`, `data-v="${v}" style="--c:${SPELL[v].color}" aria-label="${v} ${SPELL[v].name}，${SPELL[v].short}，已用 ${g.board[v]} 顆${left === null ? '' : `，未見 ${left} 顆`}" aria-pressed="${pick === v}" ${off ? 'disabled' : ''}`);
   }).join('')}</div>
     <div class="scene">${CASTLE}<div class="table"><div><span>秘密石<em class="plus"><i>每顆</i> +1 分</em></span><p class="secrets" aria-label="剩 ${g.secret} 顆">${Array.from({ length: 4 }, (_, i) => `<i class="${i < g.secret ? '' : 'taken'}">${icon(4)}</i>`).join('')}</p></div><div><span>牌堆 <b>${g.pile}</b></span><p class="pile" aria-hidden="true">${'<i></i>'.repeat(g.pile)}</p></div></div></div>
     <ol class="track" aria-label="計分軌">${Array.from({ length: g.target + 1 }, (_, i) => `<li class="${i === g.target ? 'goal' : ''}"><span>${i}</span>${g.players.filter(p => Math.min(p.score, g.target) === i).map(p => `<em title="${esc(info(p.id).name)} ${p.score} 分">${face(p.id)}</em>`).join('')}</li>`).join('')}</ol>
@@ -262,7 +273,7 @@ const acts = {
   openLook() { drawLook(); $('#look').showModal(); },
   closeLook() { $('#look').close(); },
   create() { saveMe(); tell({ t: 'create', ...profile() }); },
-  join() { if (codeDraft.length !== 4) { toast('請輸入 4 個字母的房間代碼'); $('#code').focus(); return; } saveMe(); tell({ t: 'join', code: codeDraft, ...profile() }); },
+  join() { if (codeDraft.length !== 4) { toast('請輸入 4 個字母的房間代碼'); $('#code').focus(); return; } saveMe(); const old = store.get('session'); tell({ t: 'join', code: codeDraft, ...profile(), token: old && old.code === codeDraft ? old.token : undefined }); },
   resume() { session = store.get('session'); tell({ t: 'rejoin', ...session }); },
   async invite() {
     const url = `${location.origin}/?room=${state.code}`;
@@ -280,6 +291,7 @@ const acts = {
   toLobby() { ask('回到大廳？', '目前的牌局和分數會清除，斷線的玩家也會移出。', '回到大廳', () => { $('#room').close(); tell({ t: 'lobby' }); }); },
   restart() { ask('重新開始？', '所有人的分數歸零，從第 1 局開始。', '重新開始', () => { $('#room').close(); tell({ t: 'start', force: true }); }); },
   target(v) { tell({ t: 'target', value: +v }); },
+  unseen(v) { tell({ t: 'unseen', value: v === '1' }); },
   addBot() { tell({ t: 'addBot' }); }, start() { tell({ t: 'start' }); }, next() { tell({ t: 'next' }); }, lobby() { tell({ t: 'lobby' }); },
   leave() {
     const go = () => tell({ t: 'leave' });
