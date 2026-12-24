@@ -8,7 +8,8 @@ const store = {
 let ws, state = null, pick = null, seenSeq = 0, retry = 0, replaced = false;
 let me = store.get('me') || { name: '', avatar: 0 };
 let session = store.get('session', sessionStorage);
-let muted = !!store.get('muted');
+// 音量 0～100；以前關掉音效的人，音效維持關閉
+const vols = { bgm: 70, sfx: store.get('muted') ? 0 : 100, ...store.get('vols') };
 let myPhoto = store.get('photo');
 if (!PHOTO_OK.test(myPhoto || '')) myPhoto = null;
 let photos = {};
@@ -48,10 +49,21 @@ function toast(s) {
 }
 
 // ---------- 音效 ----------
-SFX.mute(muted);
+const setVols = () => { SFX.volume(vols.sfx / 100); BGM.volume(vols.bgm / 100); };
+setVols();
 addEventListener('pointerdown', SFX.unlock);
+addEventListener('pointerup', BGM.unlock);
+addEventListener('keydown', BGM.unlock);
 addEventListener('pointerdown', () => document.querySelector('.turnBanner')?.remove());
 addEventListener('keydown', SFX.unlock);
+
+const showVol = k => { $('#out-' + k).textContent = vols[k] ? vols[k] + '%' : '關'; };
+['bgm', 'sfx'].forEach(k => {
+  $('#vol-' + k).addEventListener('input', e => { vols[k] = +e.target.value; store.set('vols', vols); setVols(); showVol(k); });
+});
+$('#vol-bgm').addEventListener('input', BGM.unlock);
+$('#vol-sfx').addEventListener('change', () => SFX.cue('turn'));
+$('#sound').addEventListener('close', () => { if (state) render(); });
 
 // ---------- 畫面 ----------
 const info = id => state.players.find(p => p.id === id) || { name: '？', avatar: 0 };
@@ -90,7 +102,7 @@ function homeView() {
     <div class="join"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="房間代碼" aria-label="房間代碼" value="${esc(codeDraft)}">${btn('join', '加入房間', codeDraft ? 'main' : '')}</div>
     ${btn('create', '建立新房間', codeDraft ? 'wide' : 'main wide')}
     ${old && !session ? btn('resume', `回到房間 ${esc(old.code)}`, 'wide') : ''}
-    ${btn('rules', '怎麼玩？', 'link')}
+    <div class="row links">${btn('rules', '怎麼玩？', 'link')}${btn('sound', '聲音', 'link')}</div>
   </div>
   <p class="foot">水縹そまる的粉絲創作遊戲，非官方作品。</p></section>`;
 }
@@ -133,7 +145,7 @@ function lobbyView() {
   <div class="opt"><span class="label">先拿到幾分獲勝</span><div class="seg">${[5, 8].map(v => btn('target', `${v} 分`, state.target === v ? 'on' : '', `data-v="${v}" aria-pressed="${state.target === v}" ${host ? '' : 'disabled'}`)).join('')}</div></div>
   <div class="opt"><span class="label">顯示未見張數<small>每種石頭還有幾顆沒看到</small></span><div class="seg">${[true, false].map(v => btn('unseen', v ? '開啟' : '關閉', state.showUnseen === v ? 'on' : '', `data-v="${v ? 1 : 0}" aria-pressed="${state.showUnseen === v}" ${host ? '' : 'disabled'}`)).join('')}</div></div>
   ${host ? `<div class="row">${btn('addBot', '加入電腦', '', n >= 5 ? 'disabled' : '')}${btn('start', n < 2 ? '至少需要 2 人' : '開始遊戲', 'main', n < 2 ? 'disabled' : '')}</div>` : '<p class="wait">等房主開始遊戲…</p>'}
-  <div class="row links">${btn('rules', '怎麼玩？', 'link')}${btn('leave', '離開房間', 'link')}</div></div></section>`;
+  <div class="row links">${btn('rules', '怎麼玩？', 'link')}${btn('sound', '聲音', 'link')}${btn('leave', '離開房間', 'link')}</div></div></section>`;
 }
 
 function drawRoom() {
@@ -194,7 +206,7 @@ function gameView() {
   const sel = pick && SPELL[pick];
   const turnMsg = !my ? `等${nm(g.turn)}唸咒語…` : g.last ? `可以繼續唸 ${g.last} 以上，或停手` : '選一個你覺得手上有的魔法';
   return `<section class="game n${n} ${g.unseen ? '' : 'noUn'}">
-  <header class="bar"><span class="logo">笨蛋魔法師</span><span class="room">第 ${g.round} 局</span>${orderView(g, idx)}<nav>${btn('openRoom', `<span class="long">房間 </span>${state.code}`, '', `aria-label="房間 ${state.code}"`)}${btn('rules', '規則')}${btn('mute', `<span class="long">${muted ? '音效關' : '音效開'}</span><svg class="short" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9Z" fill="currentColor"/><path d="${muted ? 'm16.500 9.500 5 5m0-5-5 5' : 'M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11'}"/></svg>`, '', `aria-label="${muted ? '音效關' : '音效開'}"`)}</nav></header>
+  <header class="bar"><span class="logo">笨蛋魔法師</span><span class="room">第 ${g.round} 局</span>${orderView(g, idx)}<nav>${btn('openRoom', `<span class="long">房間 </span>${state.code}`, '', `aria-label="房間 ${state.code}"`)}${btn('rules', '規則')}${btn('sound', `<span class="long">聲音</span><svg class="short" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9Z" fill="currentColor"/><path d="${vols.sfx || vols.bgm ? 'M16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11' : 'm16.500 9.500 5 5m0-5-5 5'}"/></svg>`, '', 'aria-label="聲音設定"')}</nav></header>
   <div class="others">${others.map((p, k) => playerCard(g, p, tag(k))).join('')}</div>
   <div class="center">
     <div class="stage ${d.cls}" aria-live="polite">${d.html}</div>
@@ -247,6 +259,7 @@ function effects(g) {
   }
   if (first && e.type !== 'round') return;
   let end = 0;
+  if (e.type === 'cast') BGM.duck(2.2);
   if (e.type === 'cast') SFX.cast(e, e.changes.filter(x => x.d < 0).length);
   if (e.type === 'cast') end = FX.play(e, id => {
     const r = app.querySelector(`[data-p="${id}"] .face`)?.getBoundingClientRect();
@@ -314,7 +327,8 @@ const acts = {
   pick(v) { pick = pick === +v ? null : +v; SFX.cue('pick'); render(); },
   cast() { if (pick) tell({ t: 'cast', spell: pick }); },
   stop() { tell({ t: 'stop' }); },
-  mute() { muted = !muted; store.set('muted', muted); SFX.mute(muted); render(); },
+  sound() { $('#sound').showModal(); ['bgm', 'sfx'].forEach(k => { $('#vol-' + k).value = vols[k]; showVol(k); }); },
+  closeSound() { $('#sound').close(); },
   rules() { $('#rules').showModal(); $('#rules').scrollTop = 0; },
   closeRules() { $('#rules').close(); },
 };

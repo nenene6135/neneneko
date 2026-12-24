@@ -1,6 +1,6 @@
 // 音效全部即時合成，沒有外部音檔。每個音效的時間點都對齊 fx.js 的畫面
 const SFX = (() => {
-  let ac = null, bus = null, muted = false;
+  let ac = null, bus = null, vol = 1;
   const LEVEL = { 3: 0.95, 4: 0.9, 5: 0.46, 6: 0.85, 8: 0.95, miss: 1.2, round: 0.7, win: 0.95 };
   function kit(ctx, dest, name) {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 8; comp.attack.value = 0.003;
@@ -93,8 +93,8 @@ const SFX = (() => {
     win(k) { [523, 523, 523, 698, 880, 784, 1047].forEach((f, i) => { const t = [0, 0.13, 0.26, 0.39, 0.62, 0.85, 1.08][i]; k.tone(t, i === 6 ? 0.9 : 0.24, f, 0.2, { type: 'triangle' }); k.tone(t, i === 6 ? 0.9 : 0.24, f / 2, 0.12, { type: 'sawtooth', lp: 1400 }); k.bell(t, f * 2, 0.08); }); },
   };
   function start(name, solo, ...a) {
-    if (muted || !ac || ac.state !== 'running') return;
-    const g = ac.createGain(); g.connect(ac.destination);
+    if (!vol || !ac || ac.state !== 'running') return;
+    const g = ac.createGain(); g.gain.value = vol; g.connect(ac.destination);
     if (solo) { if (bus) bus.gain.setTargetAtTime(0, ac.currentTime, 0.06); bus = g; }
     (spells[name] || others[name])(kit(ac, g, name), ...a);
     setTimeout(() => g.disconnect(), 6000);
@@ -102,7 +102,7 @@ const SFX = (() => {
   const waits = new Set();
   return {
     unlock() { try { ac = ac || new AudioContext(); if (ac.state !== 'running') ac.resume(); } catch { /* 沒有音效也能玩 */ } },
-    mute(v) { muted = v; if (v && bus) bus.gain.value = 0; },
+    volume(v) { vol = v; if (!v && bus) bus.gain.value = 0; },
     cast(e, n) { waits.forEach(clearTimeout); waits.clear(); start(e.ok ? e.spell : 'miss', true, n, e.spell); },
     cue(name, delay = 0) { const id = setTimeout(() => { waits.delete(id); start(name, false); }, delay); waits.add(id); },
     // 測試用：離線算出波形，檢查音量與長度

@@ -17,6 +17,12 @@
 <dialog id="rules"></dialog>
 <dialog id="room" aria-label="房間"></dialog>
 <dialog id="ask" aria-label="確認"></dialog>
+<dialog id="sound" aria-label="聲音設定">
+  <h2>聲音</h2>
+  <div class="volRow"><label for="vol-bgm">背景音樂</label><input type="range" id="vol-bgm" min="0" max="100" step="5"><output id="out-bgm" for="vol-bgm"></output></div>
+  <div class="volRow"><label for="vol-sfx">音效</label><input type="range" id="vol-sfx" min="0" max="100" step="5"><output id="out-sfx" for="vol-sfx"></output></div>
+  <button type="button" class="main wide" data-act="closeSound">完成</button>
+</dialog>
 <dialog id="look" aria-label="更換大頭貼"></dialog>
 <dialog id="crop" aria-label="調整大頭貼">
   <h2>調整大頭貼</h2>
@@ -28,6 +34,7 @@
 <input type="file" id="file" accept="image/*" hidden>
 <script src="art.js"></script>
 <script src="sfx.js"></script>
+<script src="bgm.js"></script>
 <script src="fx.js"></script>
 <script src="photo.js"></script>
 <script src="client.js"></script>

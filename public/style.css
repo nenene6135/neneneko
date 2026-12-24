@@ -369,3 +369,6 @@ body:has(>#app .home),body:has(>#app .lobby){background:var(--paper) radial-grad
 .turnBanner span{width:clamp(62px,9vw,96px);flex:none}
 @keyframes turnBanner{0%{opacity:0;transform:scaleY(.2)}12%{opacity:1;transform:scaleY(1.08)}18%,80%{opacity:1;transform:none}100%{opacity:0;transform:scaleY(.6)}}
 @media(max-width:640px){.turnTag{left:12px;top:-17px;font-size:14px;padding:1px 11px}}
+#sound{max-width:420px}.volRow{display:grid;grid-template-columns:4.5em 1fr 3em;align-items:center;gap:12px;margin-top:6px}.volRow output{text-align:right;font-weight:700;font-size:14px}
+.home .links{justify-content:center;margin:0}.home .links .link{width:auto}
+.links .link{white-space:nowrap;padding-left:4px;padding-right:4px}
